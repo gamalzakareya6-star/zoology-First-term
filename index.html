@@ -41,6 +41,8 @@ nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
 h1,h2,h3{line-height:1.25;text-wrap:balance;margin:0}
 h2{font-size:1.25rem}
 .lbl{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+@media(max-width:700px){#who{display:none !important}.adl{display:none}#adm{padding:0 !important;width:36px !important;justify-content:center}}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.statrow .card{display:grid;gap:2px;padding:12px}.statrow b{font-size:1.5rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{min-height:36px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.85rem;color:var(--ink)}
@@ -198,7 +200,7 @@ body.test .ptab .v{filter:blur(7px);cursor:pointer;user-select:none}body.test .p
     <a href="#progress" data-tab="progress">Progress · تقدم</a>
   </nav>
   <div class="tools">
-    <span id="who" class="lbl" style="display:none"></span><button class="ib" id="lo" style="display:none;width:auto;padding:0 10px" aria-label="Log out">Log out · خروج</button>
+    <span id="who" class="lbl" style="display:none"></span><a class="ib" id="adm" href="#admin" style="display:none;width:auto;padding:0 10px;text-decoration:none;align-items:center">⚙<span class="adl">&nbsp;Admin · إدارة</span></a><button class="ib" id="lo" style="display:none;width:auto;padding:0 10px" aria-label="Log out">Log out · خروج</button>
     <button class="ib" id="th" aria-label="Theme">◐</button><button class="ib" id="fm" aria-label="Smaller text">A−</button><button class="ib" id="fp" aria-label="Larger text">A+</button>
     <div class="seg lang-seg" role="group" aria-label="Summary language">
       <button data-lang="ar" aria-pressed="false">ع</button>
@@ -256,7 +258,8 @@ async function initAuth(){
   if(!AUTH_ON)return;
   try{await loadFirebase();firebase.initializeApp(CFG);fb={auth:firebase.auth(),db:firebase.firestore()};
     await new Promise(res=>{let first=true;fb.auth.onAuthStateChanged(async u=>{user=u;profile=null;
-      if(u){try{const d=await fb.db.collection('users').doc(u.uid).get();profile=d.exists?d.data():null}catch(e){}}
+      if(u){try{const d=await fb.db.collection('users').doc(u.uid).get();profile=d.exists?d.data():null}catch(e){}
+        try{ADMIN=(await fb.db.collection('admins').doc(u.uid).get()).exists}catch(e){ADMIN=false}}else ADMIN=false;if(u)syncProg();
       if(first){first=false;res()}else route()})});
   }catch(e){fb=null;authErr='Could not reach the sign-in service. · تعذر الاتصال بخدمة تسجيل الدخول.'}
 }
@@ -268,21 +271,26 @@ async function load(){
 let INV=null,FREQ={};
 const isFreq=x=>SUBJ==='cyto'?(x.pe||x.fx>=2):x.fx>=3;
 const freqLabel=x=>SUBJ==='cyto'?(x.pe?'Past exam · امتحان سابق':'')+(x.fx>=2?(x.pe?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
-async function useSubject(id){
+async function ensure(id){
+  if(CACHE[id])return CACHE[id];
+  let c;
+  if(id==='inv')c={bank:JSON.parse(JSON.stringify(INV.b)),order:JSON.parse(JSON.stringify(INV.o)),exams:INV.e};
+  else{
+    const bank=await fetch(`data/${id}/bank.json`).then(r=>r.json());
+    bank.forEach(x=>{x.phylum=x.sec;x.org='';x.ns=1;if(id==='chor'&&x.qimg){x.img=x.qimg;delete x.qimg}});
+    const order=[...new Set(bank.map(x=>x.sec))].map(t=>[t,[]]);
+    let exams=[];try{const r=await fetch(`data/${id}/exams.json`);if(r.ok)exams=await r.json()}catch(e){}
+    c={bank,order,exams};
+  }
+  const F=FREQ[id]||{};c.bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=id==='cyto'&&(FREQ.cyto_pe||[]).includes(x.id)});
+  c.edits={};c.del=[];await applyEdits(id,c);
+  return CACHE[id]=c;
+}
+async function useSubject(id,keep){
   if(!SUBJECTS.find(x=>x.id===id&&x.ready))id='inv';
   SUBJ=id;store.set('subj',id);
-  if(!CACHE[id]){
-    if(id==='inv')CACHE[id]={bank:INV.b,order:INV.o,exams:INV.e};
-    else{
-      const bank=await fetch(`data/${id}/bank.json`).then(r=>r.json());
-      bank.forEach(x=>{x.phylum=x.sec;x.org='';x.ns=1;if(id==='chor'&&x.qimg){x.img=x.qimg;delete x.qimg}});
-      const order=[...new Set(bank.map(x=>x.sec))].map(t=>[t,[]]);
-      let exams=[];try{const r=await fetch(`data/${id}/exams.json`);if(r.ok)exams=await r.json()}catch(e){}
-      CACHE[id]={bank,order,exams};
-    }
-  }
-  if(!CACHE[id].fx){CACHE[id].fx=1;const F=FREQ[id]||{};CACHE[id].bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=id==='cyto'&&(FREQ.cyto_pe||[]).includes(x.id)})}
-  const c=CACHE[id];BANK=c.bank;ORDER=c.order;EXAMS=c.exams;
+  const c=await ensure(id);BANK=c.bank;ORDER=c.order;EXAMS=c.exams;
+  if(keep)return;
   prog=store.get(pk('prog'),{});stars=store.get(pk('stars'),{});exs=store.get(pk('exams'),{});
   Object.assign(state,{ph:'all',org:'all',type:'all',flt:'all',q:'',idx:0,shown:{},picked:{},mock:null,quiz:null});
 }
@@ -293,7 +301,7 @@ function parseMcq(q){
 }
 function tfVal(a){return /^true/i.test(a)}
 function stat(id){return prog[id]||''}
-function mark(id,v){prog[id]=v;store.set(pk('prog'),prog)}
+function mark(id,v){prog[id]=v;store.set(pk('prog'),prog);syncProg()}
 
 /* ---------- filters ---------- */
 function buildList(){
@@ -590,8 +598,143 @@ function renderMock(){
 }
 let mtm=null;
 function okAns(x,a){return x.type==='mcq'?a===(x.a.match(/^[A-D]/)||[''])[0]:((a==='True')===tfVal(x.a))}
-function qs_mark(m){if(m.marked)return;m.marked=1;m.qs.forEach(x=>{if(m.ans[x.id])mark(x.id,okAns(x,m.ans[x.id])?'ok':'bad')})}
+function qs_mark(m){if(m.marked)return;m.marked=1;{const mk=store.get(pk('mocks'),[]);mk.push({d:Date.now(),s:m.qs.filter(x=>m.ans[x.id]&&okAns(x,m.ans[x.id])).length,n:m.qs.length});store.set(pk('mocks'),mk.slice(-30))}m.qs.forEach(x=>{if(m.ans[x.id])mark(x.id,okAns(x,m.ans[x.id])?'ok':'bad')});syncProg(true)}
 
+
+
+/* ---------- admin ---------- */
+let ADMIN=false;
+const EF=['type','sec','org','q','a','q_ar','a_ar','sum_ar','sum_en','tip'];
+async function applyEdits(id,c){
+  if(!fb||!user)return;
+  let snap;try{snap=await fb.db.collection('qedits').where('subj','==',id).get()}catch(e){return}
+  const add=[];
+  snap.forEach(d=>{const e=d.data();e._doc=d.id;c.edits[e.qid]=e;
+    if(e.isNew){if(!e.deleted)add.push(e);else c.del.push(mkItem(id,e))}
+    else{const i=c.bank.findIndex(x=>x.id===e.qid);if(i<0)return;const x=c.bank[i];
+      if(e.deleted){c.del.push(x);c.bank.splice(i,1);return}
+      EF.forEach(k=>{if(e[k]!=null&&k!=='sec'&&k!=='org')x[k]=e[k]});if(e.sec!=null){x.phylum=e.sec;if(id!=='inv')x.sec=e.sec}if(id==='inv'&&e.org!=null)x.org=e.org}});
+  add.sort((a,b)=>a.qid-b.qid).forEach(e=>c.bank.push(mkItem(id,e)));
+  c.bank.forEach(x=>{if(!c.order.find(o=>o[0]===x.phylum))c.order.push([x.phylum,[]]);if(id==='inv'&&x.org){const o=c.order.find(o=>o[0]===x.phylum);if(!o[1].includes(x.org))o[1].push(x.org)}});
+}
+function mkItem(id,e){const x={id:e.qid,type:e.type||'mcq',phylum:e.sec||'New',sec:e.sec||'New',org:id==='inv'?(e.org||''):'',q:e.q||'',a:e.a||'',q_ar:e.q_ar||'',a_ar:e.a_ar||'',sum_ar:e.sum_ar||'',sum_en:e.sum_en||'',tip:e.tip||'',img:'',text:'',fx:0,isNew:1};if(id!=='inv')x.ns=1;return x}
+async function refreshSubject(id){delete CACHE[id];await useSubject(id,true)}
+const ADM={sub:null,tab:'st',q:'',type:'all',n:40};
+function renderAdmin(){
+  if(!fb||!user){app.innerHTML='<div class="card empty">Sign in first. · سجّل الدخول أولًا.</div>';return}
+  if(!ADMIN){app.innerHTML=`<div class="card" style="margin-top:20px"><h2>Admins only · للمشرفين فقط</h2><p class="how">To become an admin, ask an admin to add you, or (for the first admin) create a document in the <b>admins</b> collection in Firebase Console with this ID as the document ID: · لتصبح مشرفًا اطلب من مشرف إضافتك، أو (للمشرف الأول) أنشئ مستند في مجموعة <b>admins</b> في Firebase بهذا المعرّف:</p><p><code dir="ltr" id="uid" style="user-select:all;word-break:break-all">${esc(user.uid)}</code></p></div>`;return}
+  if(!ADM.sub)ADM.sub=SUBJ;
+  const tabs=[['st','Students · الطلاب'],['q','Questions · الأسئلة'],['add','Add question · إضافة سؤال'],['ad','Admins · المشرفون']];
+  app.innerHTML=`<h2 style="margin-top:20px">Admin · الإدارة</h2><div class="chips">${tabs.map(t=>`<button class="chip" data-t="${t[0]}" aria-pressed="${ADM.tab===t[0]}">${t[1]}</button>`).join('')}</div><div id="adb"></div>`;
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ADM.tab=b.dataset.t;renderAdmin()});
+  if(ADM.tab==='st')admStudents();else if(ADM.tab==='q')admList();else if(ADM.tab==='add')admForm(null);else admAdmins();
+}
+function subSel(){return `<select id="asub" aria-label="Subject">${SUBJECTS.map(s=>`<option value="${s.id}" ${s.id===ADM.sub?'selected':''}>${s.en} · ${s.ar}</option>`).join('')}</select>`}
+async function admList(){
+  const box=$('#adb');box.innerHTML='<div class="fld" style="margin-top:12px">'+subSel()+'</div><div class="card empty">Loading… · جارٍ التحميل</div>';
+  $('#asub').onchange=e=>{ADM.sub=e.target.value;ADM.n=40;admList()};
+  const c=await ensure(ADM.sub);const q=ADM.q.trim().toLowerCase();
+  const rows=c.bank.concat(c.del.map(x=>Object.assign({},x,{_del:1}))).filter(x=>(ADM.type==='all'||x.type===ADM.type)&&(!q||(x.id+' '+x.q+' '+x.a+' '+(x.phylum||'')).toLowerCase().includes(q)));
+  const types=[...new Set(c.bank.map(x=>x.type))];
+  box.innerHTML=`<div class="fld" style="margin-top:12px">${subSel()}</div><div class="fld"><input id="aq" type="search" placeholder="Search text or number · بحث" value="${esc(ADM.q)}"></div>
+  <div class="chips"><button class="chip" data-ty="all" aria-pressed="${ADM.type==='all'}">All · الكل</button>${types.map(t=>`<button class="chip" data-ty="${t}" aria-pressed="${ADM.type===t}">${(TYPES[t]||[t])[0]}</button>`).join('')}</div>
+  <p class="how">${rows.length} questions · سؤال</p>
+  ${rows.slice(0,ADM.n).map(x=>`<div class="card" style="margin:8px 0;padding:12px"><div class="lbl">Q${x.id} · ${(TYPES[x.type]||[x.type])[0]} · ${esc(x.phylum||'')} ${c.edits[x.id]?'· ✎ edited':''} ${x.isNew?'· ＋ new':''} ${x._del?'· 🗑 deleted':''}</div><div dir="auto" style="margin:4px 0 8px;${x._del?'opacity:.55;text-decoration:line-through':''}">${esc((x.q||'').slice(0,160))}</div><button class="btn quiet" data-e="${x.id}">${x._del?'Restore · استرجاع':'Edit · تعديل'}</button></div>`).join('')}
+  ${rows.length>ADM.n?'<button class="btn quiet" id="mre" style="width:100%">Show more · المزيد</button>':''}`;
+  $('#asub').onchange=e=>{ADM.sub=e.target.value;ADM.n=40;admList()};
+  let tmr;$('#aq').oninput=e=>{ADM.q=e.target.value;clearTimeout(tmr);tmr=setTimeout(()=>{ADM.n=40;admList().then(()=>{const i=$('#aq');i.focus();i.setSelectionRange(i.value.length,i.value.length)})},350)};
+  box.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{ADM.type=b.dataset.ty;ADM.n=40;admList()});
+  if($('#mre'))$('#mre').onclick=()=>{ADM.n+=40;admList()};
+  box.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.e,x=rows.find(r=>r.id===id);
+    if(x._del){b.disabled=true;try{await fb.db.collection('qedits').doc(c.edits[id]._doc).delete();await refreshSubject(ADM.sub)}catch(e){alert('Failed · فشل: '+e.message)}admList()}else admForm(x)});
+}
+function admForm(x){
+  const sub=ADM.sub||SUBJ,isNew=!x,box=$('#adb');
+  const tf=(id,lb,v,rows)=>`<div class="fld"><label for="${id}">${lb}</label><textarea id="${id}" rows="${rows||2}" dir="auto">${esc(v)}</textarea></div>`;
+  x=x||{type:'mcq',phylum:'',org:'',q:'',a:'',q_ar:'',a_ar:'',sum_ar:'',sum_en:'',tip:''};
+  box.innerHTML=`<div class="card" style="margin-top:12px"><h3 style="margin-top:0">${isNew?'New question · سؤال جديد':'Q'+x.id+' · تعديل'}</h3>
+  ${isNew?`<div class="fld"><label>Subject · المادة</label>${subSel()}</div>`:`<p class="how">${esc(sub)}</p>`}
+  <div class="fld"><label for="ft">Type · النوع</label><select id="ft">${Object.keys(TYPES).map(t=>`<option value="${t}" ${x.type===t?'selected':''}>${TYPES[t][0]} · ${TYPES[t][1]}</option>`).join('')}</select></div>
+  <div class="fld"><label for="fs">Section / topic · القسم</label><input id="fs" type="text" value="${esc(x.phylum||'')}" dir="auto"></div>
+  ${sub==='inv'?`<div class="fld"><label for="fo">Sub-section (organism) · القسم الفرعي</label><input id="fo" type="text" value="${esc(x.org||'')}" dir="auto"></div>`:''}
+  ${tf('fq','Question · السؤال',x.q,3)}<p class="how" style="margin-top:-6px">Choose: <code dir="ltr">stem A- one B- two C- three D- four</code> — answer: <code dir="ltr">B- two</code> · True/False: <code dir="ltr">True</code> or <code dir="ltr">False. Correct: …</code> · Complete: <code dir="ltr">_____</code></p>
+  ${tf('fa','Answer · الإجابة',x.a,3)}${tf('fqa','Question in Arabic (optional) · السؤال بالعربي',x.q_ar)}${tf('fas','Answer in Arabic (optional) · الإجابة بالعربي',x.a_ar)}
+  ${tf('fsa','Explanation in Arabic · الشرح بالعربي',x.sum_ar,3)}${tf('fse','Explanation in English · الشرح بالإنجليزي',x.sum_en,3)}${tf('ftp','Tip (optional) · نصيحة للحفظ',x.tip)}
+  <div id="fmsg" role="alert"></div>
+  <div style="display:grid;gap:10px;margin-top:14px"><button class="btn" id="fsv">Save · حفظ</button>
+  ${isNew?'':`<button class="btn ghost" id="frs" ${x.isNew||!(CACHE[sub]&&CACHE[sub].edits[x.id])?'hidden':''}>Undo my edits · التراجع عن التعديلات</button><button class="btn quiet" id="fdl" style="color:var(--bad)">Delete question · حذف السؤال</button>`}
+  <button class="btn quiet" id="fcn">Cancel · إلغاء</button></div></div>`;
+  if(isNew){$('#asub').onchange=e=>{ADM.sub=e.target.value;admForm(null)}}
+  const v=id=>$(id).value.trim(),msg=t=>$('#fmsg').innerHTML=`<div class="err">${esc(t)}</div>`;
+  $('#fcn').onclick=()=>{ADM.tab='q';renderAdmin()};
+  const lock=b=>{box.querySelectorAll('button').forEach(z=>z.disabled=b)};
+  const col=fb&&fb.db.collection('qedits');
+  $('#fsv').onclick=async()=>{
+    const d={subj:sub,type:$('#ft').value,sec:v('#fs'),q:v('#fq'),a:v('#fa'),q_ar:v('#fqa'),a_ar:v('#fas'),sum_ar:v('#fsa'),sum_en:v('#fse'),tip:v('#ftp'),updatedBy:user.uid,updated:firebase.firestore.FieldValue.serverTimestamp()};
+    if(sub==='inv')d.org=v('#fo');
+    if(!d.q)return msg('Write the question. · اكتب السؤال.');if(!d.sec)return msg('Write the section. · اكتب القسم.');
+    if(d.type==='mcq'&&!/A-\s.*B-\s/s.test(d.q))return msg('Choose questions need options A- … B- … · اكتب الاختيارات A- و B-.');
+    lock(true);
+    try{
+      if(isNew){const qid=Math.floor(Date.now()/1000);d.qid=qid;d.isNew=true;await col.doc(sub+'_n'+qid).set(d)}
+      else{const c=CACHE[sub],old=c.edits[x.id];d.qid=x.id;if(old&&old.isNew)d.isNew=true;await col.doc(old?old._doc:sub+'_'+x.id).set(d)}
+      await refreshSubject(sub);ADM.tab='q';renderAdmin();
+    }catch(e){lock(false);msg('Could not save (check Firestore rules). · تعذر الحفظ (راجع قواعد Firestore). '+(e.code||''))}};
+  if(!isNew){
+    $('#fdl').onclick=async()=>{if(!confirm('Delete Q'+x.id+'? You can restore it later. · حذف السؤال؟ يمكن استرجاعه لاحقًا.'))return;lock(true);
+      try{const c=CACHE[sub],old=c.edits[x.id];const d=Object.assign({},old||{},{subj:sub,qid:x.id,deleted:true,updatedBy:user.uid});if(old&&old.isNew){Object.assign(d,{isNew:true})}
+        if(!old||!old.isNew){if(!old){['type','q','a'].forEach(k=>d[k]=x[k])}}
+        delete d._doc;await col.doc(old?old._doc:sub+'_'+x.id).set(d);await refreshSubject(sub);ADM.tab='q';renderAdmin()}catch(e){lock(false);msg('Failed · فشل. '+(e.code||''))}};
+    const rs=$('#frs');if(rs)rs.onclick=async()=>{lock(true);try{await col.doc(CACHE[sub].edits[x.id]._doc).delete();await refreshSubject(sub);ADM.tab='q';renderAdmin()}catch(e){lock(false);msg('Failed · فشل. '+(e.code||''))}};
+  }
+}
+async function admAdmins(){
+  const box=$('#adb');box.innerHTML='<div class="card empty">Loading… · جارٍ التحميل</div>';
+  let list=[];try{const s=await fb.db.collection('admins').get();s.forEach(d=>list.push(Object.assign({uid:d.id},d.data())))}catch(e){box.innerHTML='<div class="card"><div class="err">Could not read admins (check Firestore rules). · تعذر قراءة المشرفين.</div></div>';return}
+  box.innerHTML=`<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Add an admin · تعيين مشرف</h3><p class="how">The person must already have an account. · يجب أن يكون لديه حساب مسجل.</p>
+  <div class="fld"><label for="an">National ID or email · الرقم القومي أو الإيميل</label><input id="an" type="text" dir="ltr" inputmode="email"></div><div id="amsg" role="alert"></div><button class="btn" id="ago" style="margin-top:12px">Find & add · بحث وإضافة</button></div>
+  <h3>Current admins · المشرفون الحاليون (${list.length})</h3>
+  ${list.map(a=>`<div class="card" style="margin:8px 0;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="min-width:0"><b dir="auto">${esc(a.name||'')}</b><div class="lbl" dir="ltr" style="word-break:break-all">${esc(a.email||a.uid)}</div></div>${a.uid===user.uid?'<span class="lbl">You · أنت</span>':`<button class="btn quiet" data-rm="${a.uid}">Remove · إزالة</button>`}</div>`).join('')}`;
+  const msg=(t,ok)=>$('#amsg').innerHTML=`<div class="${ok?'ok':'err'}">${esc(t)}</div>`;
+  $('#ago').onclick=async()=>{const val=AR_DIG($('#an').value).toLowerCase();if(!val)return;$('#ago').disabled=true;
+    try{const f=/^\d{14}$/.test(val)?'nid':'email';const s=await fb.db.collection('users').where(f,'==',val).limit(1).get();
+      if(s.empty){$('#ago').disabled=false;return msg('No registered user found. · لا يوجد مستخدم مسجل بهذه البيانات.')}
+      const d=s.docs[0],u=d.data();await fb.db.collection('admins').doc(d.id).set({name:u.name||'',email:u.email||'',addedBy:user.uid,added:firebase.firestore.FieldValue.serverTimestamp()});admAdmins()}
+    catch(e){$('#ago').disabled=false;msg('Failed (check Firestore rules). · فشل. '+(e.code||''))}};
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this admin? · إزالة هذا المشرف؟'))return;b.disabled=true;try{await fb.db.collection('admins').doc(b.dataset.rm).delete();admAdmins()}catch(e){b.disabled=false;alert('Failed · فشل')}});
+}
+
+/* ---------- student progress sync ---------- */
+const SUF={inv:'',phys:'_phys',chor:'_chor',cyto:'_cyto'};
+function progSummary(){const o={};SUBJECTS.forEach(s=>{const sf=SUF[s.id],p=store.get('prog'+sf,{}),st=store.get('stars'+sf,{}),mk=store.get('mocks'+sf,[]);let ok=0,bad=0;for(const k in p){if(p[k]==='ok')ok++;else if(p[k]==='bad')bad++}
+  if(ok+bad||mk.length)o[s.id]={ok,bad,stars:Object.keys(st).length,total:s.n,mocks:mk.slice(-10),wrong:Object.keys(p).filter(k=>p[k]==='bad').slice(0,300).map(Number)}});return o}
+let syncT=null;
+function syncProg(now){if(!fb||!user)return;clearTimeout(syncT);const go=()=>fb.db.collection('progress').doc(user.uid).set({subjects:progSummary(),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});if(now)go();else syncT=setTimeout(go,4000)}
+async function admStudents(){
+  const box=$('#adb');box.innerHTML='<div class="card empty">Loading… · جارٍ التحميل</div>';
+  let us=[],pg={};
+  try{const [a,b]=await Promise.all([fb.db.collection('users').get(),fb.db.collection('progress').get()]);a.forEach(d=>us.push(Object.assign({uid:d.id},d.data())));b.forEach(d=>pg[d.id]=d.data())}
+  catch(e){box.innerHTML='<div class="card"><div class="err">Could not read students (check Firestore rules). · تعذر قراءة بيانات الطلاب (راجع قواعد Firestore).</div></div>';return}
+  const ms=t=>t&&t.toMillis?t.toMillis():0,dt=t=>t&&t.toMillis?new Date(t.toMillis()).toLocaleDateString('en-GB'):'—';
+  us.forEach(u=>{u.p=pg[u.uid]||{};u.act=ms(u.p.updated);u.sum=Object.values(u.p.subjects||{}).reduce((s,x)=>s+x.ok+x.bad,0)});
+  us.sort((a,b)=>b.act-a.act||(a.name||'').localeCompare(b.name||''));
+  const week=us.filter(u=>u.act>Date.now()-6048e5).length,q=(ADM.sq||'').toLowerCase();
+  const rows=us.filter(u=>!q||[u.name,u.nid,u.phone,u.email].join(' ').toLowerCase().includes(q));
+  const pct=x=>x.ok+x.bad?Math.round(100*x.ok/(x.ok+x.bad)):0;
+  box.innerHTML=`<div class="statrow"><div class="card"><b>${us.length}</b><span class="lbl">Students · طالب</span></div><div class="card"><b>${week}</b><span class="lbl">Active this week · نشط هذا الأسبوع</span></div><div class="card"><b>${us.filter(u=>u.sum).length}</b><span class="lbl">Started practice · بدأوا التدريب</span></div></div>
+  <div class="fld"><input id="sq" type="search" placeholder="Name, ID, phone or email · بحث" value="${esc(ADM.sq||'')}"></div>
+  <button class="btn quiet" id="csv">Download Excel (CSV) · تحميل Excel</button>
+  <p class="how">${rows.length} · طالب</p>
+  ${rows.map(u=>`<details class="card" style="margin:8px 0;padding:12px"><summary style="cursor:pointer"><b dir="auto">${esc(u.name||'—')}</b> <span class="lbl">· ${u.act?'Last active · آخر نشاط '+dt(u.p.updated):'No activity · لا نشاط'} · ${u.sum} answers</span></summary>
+   <div dir="ltr" class="lbl" style="margin:8px 0;line-height:1.7;word-break:break-all">ID: ${esc(u.nid||'')} · ☎ ${esc(u.phone||'')}<br>✉ ${esc(u.email||'')} · Joined ${dt(u.created)}</div>
+   ${Object.keys(u.p.subjects||{}).length?SUBJECTS.filter(s=>(u.p.subjects||{})[s.id]).map(s=>{const x=u.p.subjects[s.id];return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${s.en} · ${s.ar}</b><span class="lbl">${x.ok+x.bad}/${x.total} answered · ${pct(x)}% correct · ★${x.stars}</span></div><div style="height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.min(100,Math.round(100*(x.ok+x.bad)/x.total))}%;background:var(--accent)"></div></div>
+      <div class="lbl">✓ ${x.ok} · ✗ ${x.bad}${(x.mocks||[]).length?' · Tests · اختبارات: '+x.mocks.map(m=>m.s+'/'+m.n).join(', '):''}</div></div>`}).join(''):'<p class="how">Has not practised yet. · لم يبدأ التدريب بعد.</p>'}</details>`).join('')}`;
+  let tm;$('#sq').oninput=e=>{ADM.sq=e.target.value;clearTimeout(tm);tm=setTimeout(()=>admStudents().then(()=>{const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}),350)};
+  $('#csv').onclick=()=>{const H=['Name','National ID','Phone','Email','Joined','Last active','Answers',...SUBJECTS.flatMap(s=>[s.id+' answered',s.id+' correct %'])];
+    const R=us.map(u=>[u.name,u.nid,u.phone,u.email,dt(u.created),u.act?dt(u.p.updated):'',u.sum,...SUBJECTS.flatMap(s=>{const x=(u.p.subjects||{})[s.id];return x?[x.ok+x.bad,pct(x)]:['','']})]);
+    const csv='﻿'+[H,...R].map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='students.csv';a.click()};
+}
 
 /* ---------- accounts ---------- */
 const AR_DIG=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim();
@@ -696,7 +839,7 @@ function route(){
   const bare=pub.includes(h)||h==='home';
   document.body.classList.toggle('bare',bare);
   const w=$('#who'),lo=$('#lo');const nm=(profile&&profile.name)||(user&&user.displayName)||'';
-  w.style.display=lo.style.display=user?'':'none';w.textContent=nm.split(' ').slice(0,2).join(' ');
+  w.style.display=lo.style.display=user?'':'none';$('#adm').style.display=(user&&ADMIN)?'inline-flex':'none';w.textContent=nm.split(' ').slice(0,2).join(' ');
   const sj=SUBJECTS.find(x=>x.id===SUBJ)||SUBJECTS[0];$('#subjname').textContent=bare?'':sj.en+' · '+sj.ar;
   document.querySelectorAll('[data-inv]').forEach(a=>a.style.display=(a.dataset.tab==='exams'?EXAMS.length:SUBJ==='inv')?'':'none');
   if(tm&&!/^exam-/.test(h)){clearInterval(tm);tm=null}
@@ -705,6 +848,7 @@ function route(){
   document.querySelectorAll('nav a').forEach(a=>a.removeAttribute('aria-current'));
   if(h==='login'){renderLogin();return}if(h==='register'){renderRegister();return}if(h==='reset'){renderReset();return}
   if(h==='home'){renderHome();return}
+  if(h==='admin'){document.body.classList.remove('bare');renderAdmin();return}
   const sjx=SUBJECTS.find(x=>x.id===SUBJ);
   if(h==='soon'||!sjx||!sjx.ready){renderSoon();return}
   if(SUBJ!=='inv'&&['learn','larvae','larvae-quiz','classes','classes-quiz','parasites','sheet'].includes(h)){location.replace('#practice');return}
