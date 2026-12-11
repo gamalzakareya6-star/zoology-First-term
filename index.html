@@ -111,7 +111,7 @@ input[type=search],select,textarea,input[type=text],input[type=number]{backgroun
 .exc .score{font-family:var(--f-mono);font-size:.78rem;color:var(--ok)}
 .sticky-t{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
 .timer{font-family:var(--f-mono);font-size:1.3rem;font-weight:500;min-width:92px}
-.pages{display:grid;gap:12px;margin-top:12px}
+.pages{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}.pages .card,.pages .sq,.pages .q,.pages .a{min-width:0;max-width:100%}
 .pages img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:zoom-in;display:block}
 .thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .thumb{flex:0 0 auto;border:2px solid transparent;border-radius:8px;padding:0;background:none}
@@ -240,7 +240,7 @@ document.querySelectorAll('[data-lang]').forEach(b=>{b.setAttribute('aria-presse
 let SUBJ=store.get('subj','inv');
 const SUBJECTS=[
  {id:'inv',em:'🪱',en:'Invertebrates 1 (Z135)',ar:'اللافقاريات ١',ready:true,n:120,more:'exams · larvae · classification · parasites'},
- {id:'phys',em:'🫀',en:'Physiology',ar:'الفسيولوجي',ready:true,n:340,more:'MCQ · true/false · definitions · comparisons'},
+ {id:'phys',em:'🫀',en:'Physiology',ar:'الفسيولوجي',ready:true,n:351,more:'MCQ · true/false · definitions · comparisons'},
  {id:'chor',em:'🐟',en:'Chordates 1',ar:'الحبليات ١',ready:true,n:201,more:'past exams · drawings · comparisons'},
  {id:'cyto',em:'🔬',en:'Cytology',ar:'السيتولوجي (علم الخلية)',ready:true,n:849,more:'terms · drawings · short notes'}];
 
@@ -269,8 +269,8 @@ async function load(){
   INV={b,o,e};LN=l;FREQ=fr||{};
 }
 let INV=null,FREQ={};
-const isFreq=x=>SUBJ==='cyto'?(x.pe||x.fx>=2):x.fx>=3;
-const freqLabel=x=>SUBJ==='cyto'?(x.pe?'Past exam · امتحان سابق':'')+(x.fx>=2?(x.pe?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
+const isFreq=x=>SUBJ==='cyto'?(x.pe||x.fx>=2):SUBJ==='phys'?x.pe:x.fx>=3;
+const freqLabel=x=>SUBJ==='phys'?'Past exam · امتحان سابق (5/1/2026)':SUBJ==='cyto'?(x.pe?'Past exam · امتحان سابق':'')+(x.fx>=2?(x.pe?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
 async function ensure(id){
   if(CACHE[id])return CACHE[id];
   let c;
@@ -282,7 +282,7 @@ async function ensure(id){
     let exams=[];try{const r=await fetch(`data/${id}/exams.json`);if(r.ok)exams=await r.json()}catch(e){}
     c={bank,order,exams};
   }
-  const F=FREQ[id]||{};c.bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=id==='cyto'&&(FREQ.cyto_pe||[]).includes(x.id)});
+  const F=FREQ[id]||{};c.bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=(id==='cyto'||id==='phys')&&(FREQ[id+'_pe']||[]).includes(x.id)});
   c.edits={};c.del=[];await applyEdits(id,c);
   return CACHE[id]=c;
 }
@@ -428,20 +428,27 @@ function renderSheet(){
 }
 
 /* ---------- exams ---------- */
+function solHtml(e){
+  const ans=a=>{const m=/^@(\d+)$/.exec(a);if(!m)return `<div dir="auto">${esc(a)}</div>`;const x=BANK.find(z=>z.id===+m[1]);if(!x)return '';
+    const t=x.table?`<div class="tw"><table class="ctab"><thead><tr>${x.table[0].map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${x.table.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+    return t+(x.a?`<div dir="auto" style="white-space:pre-line">${esc(x.a)}</div>`:'')};
+  return (e.sol||[]).map(sec=>`<div class="card" style="margin:12px 0"><h3 style="margin-top:0" dir="auto">${esc(sec.h)}</h3>${sec.items.map(it=>`<div class="sq"><div class="q" dir="auto">${esc(it[0])}</div><div class="a">${ans(it[1])}</div></div>`).join('')}</div>`).join('')
+}
 function exTitle(e){return e.date?`${e.title} · ${e.date}`:e.title}
 function renderExams(){
   app.innerHTML=`<h2 style="margin-top:18px">Exams · الامتحانات</h2><p class="how" style="margin-top:4px">Open the paper, write your answers, then reveal the solution. · افتح ورقة الامتحان وحلها ثم اعرض الحل.</p>
-  <div class="exgrid">${EXAMS.map(e=>{const s=exs[e.id]||{};return `<a class="card exc" href="#exam-${e.id}"><span class="lbl">${(SUBJ==='inv'&&e.id===7)?'Practice':'Exam '+e.id}</span><b>${esc(exTitle(e))}</b><span class="meta">${e.paper.length?e.paper.length+' paper page'+(e.paper.length>1?'s':'')+' · ':''}${e.hand.length?e.hand.length+' handwritten · ':''}${e.solved.length} solution pages${e.marks?' · '+e.marks:''}</span>${s.score!=null&&s.score!==''?`<span class="score">My score: ${esc(s.score)}</span>`:''}</a>`}).join('')}</div>`;
+  <div class="exgrid">${EXAMS.map(e=>{const s=exs[e.id]||{};return `<a class="card exc" href="#exam-${e.id}"><span class="lbl">${(SUBJ==='inv'&&e.id===7)?'Practice':'Exam '+e.id}</span><b>${esc(exTitle(e))}</b><span class="meta">${e.paper.length?e.paper.length+' paper page'+(e.paper.length>1?'s':'')+' · ':''}${e.hand.length?e.hand.length+' handwritten · ':''}${e.solved.length||(e.sol&&e.sol.length?1:0)} solution pages${e.marks?' · '+e.marks:''}</span>${s.score!=null&&s.score!==''?`<span class="score">My score: ${esc(s.score)}</span>`:''}</a>`}).join('')}</div>`;
 }
 let tm=null;
 function renderExam(id){
   const e=EXAMS.find(x=>x.id===id); if(!e){location.hash='#exams';return}
   const s=exs[id]||{}; const view=state['ev'+id]||(e.paper.length?'paper':'solution');
-  const tabs=[['paper','Question paper · ورقة الأسئلة',e.paper.length],['hand','Handwritten answers · حل مكتوب بخط اليد',e.hand.length],['solution','Typed solution · الحل المكتوب',e.solved.length]].filter(t=>t[2]);
+  const tabs=[['paper','Question paper · ورقة الأسئلة',e.paper.length],['hand','Handwritten answers · حل مكتوب بخط اليد',e.hand.length],['solution','Solution pages · صفحات الحل',e.solved.length],['sol','Solution · الحل',(e.sol||[]).length]].filter(t=>t[2]);
   const img=(src,cap)=>`<img src="${src}" alt="${esc(cap)}" data-zoom="${src}" data-cap="${esc(cap)}" loading="lazy">`;
   let pages='';
-  if(view==='paper')pages=e.paper.map((p,i)=>img(`img/exams/${p}.jpg`,`Question paper, page ${i+1}`)).join('');
+  if(view==='paper')pages=e.paper.map((p,i)=>img(/\//.test(p)?p:`img/exams/${p}.jpg`,`Question paper, page ${i+1}`)).join('');
   else if(!s.revealed)pages=`<div class="lock"><p style="margin:0 0 12px">Finished? Reveal the answers only after you have written yours.<br><span dir="rtl" lang="ar">اعرض الحل بعد ما تنتهي من حل الامتحان.</span></p><button class="btn" id="rev">Reveal the solution · اعرض الحل</button></div>`;
+  else if(view==='sol')pages=solHtml(e);
   else pages=view==='hand'?e.hand.map((p,i)=>img(`img/exams/${p}.jpg`,`Handwritten answer, page ${i+1}`)).join(''):e.solved.map((p,i)=>img(typeof p==='string'?p:`img/solved/p${String(p).padStart(2,'0')}.jpg`,`Solution, page ${i+1}`)).join('');
   app.innerHTML=`<p style="margin:16px 0 0"><a href="#exams" style="color:var(--accent);font-weight:600;text-decoration:none">← All exams · كل الامتحانات</a></p>
   <h2 style="margin-top:6px">${esc(exTitle(e))}</h2>
