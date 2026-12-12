@@ -242,7 +242,7 @@ const SUBJECTS=[
  {id:'inv',em:'🪱',en:'Invertebrates 1 (Z135)',ar:'اللافقاريات ١',ready:true,n:120,more:'exams · larvae · classification · parasites'},
  {id:'phys',em:'🫀',en:'Physiology',ar:'الفسيولوجي',ready:true,n:351,more:'MCQ · true/false · definitions · comparisons'},
  {id:'chor',em:'🐟',en:'Chordates 1',ar:'الحبليات ١',ready:true,n:201,more:'past exams · drawings · comparisons'},
- {id:'cyto',em:'🔬',en:'Cytology',ar:'السيتولوجي (علم الخلية)',ready:true,n:849,more:'terms · drawings · short notes'}];
+ {id:'cyto',em:'🔬',en:'Cytology',ar:'السيتولوجي (علم الخلية)',ready:true,n:879,more:'terms · drawings · short notes'}];
 
 const CFG=window.FIREBASE_CONFIG, AUTH_ON=!!(CFG&&CFG.apiKey&&!/YOUR_|PASTE/i.test(CFG.apiKey));
 let fb=null,user=null,profile=null;
@@ -269,8 +269,8 @@ async function load(){
   INV={b,o,e};LN=l;FREQ=fr||{};
 }
 let INV=null,FREQ={};
-const isFreq=x=>SUBJ==='cyto'?(x.pe||x.fx>=2):SUBJ==='phys'?x.pe:x.fx>=3;
-const freqLabel=x=>SUBJ==='phys'?'Past exam · امتحان سابق (5/1/2026)':SUBJ==='cyto'?(x.pe?'Past exam · امتحان سابق':'')+(x.fx>=2?(x.pe?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
+const isFreq=x=>SUBJ==='cyto'?(x.pe||x.lk||x.fx>=2):SUBJ==='phys'?x.pe:x.fx>=3;
+const freqLabel=x=>SUBJ==='phys'?'Past exam · امتحان سابق (5/1/2026)':SUBJ==='cyto'?[x.pe?'Past exam · امتحان سابق':'',x.lk?'Likely question · سؤال محتمل':''].filter(Boolean).join(' · ')+(x.fx>=2?(x.pe||x.lk?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
 async function ensure(id){
   if(CACHE[id])return CACHE[id];
   let c;
@@ -282,7 +282,7 @@ async function ensure(id){
     let exams=[];try{const r=await fetch(`data/${id}/exams.json`);if(r.ok)exams=await r.json()}catch(e){}
     c={bank,order,exams};
   }
-  const F=FREQ[id]||{};c.bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=(id==='cyto'||id==='phys')&&(FREQ[id+'_pe']||[]).includes(x.id)});
+  const F=FREQ[id]||{};c.bank.forEach(x=>{x.fx=+F[x.id]||0;x.pe=(id==='cyto'||id==='phys')&&(FREQ[id+'_pe']||[]).includes(x.id);x.lk=id==='cyto'&&(FREQ.cyto_lk||[]).includes(x.id)});
   c.edits={};c.del=[];await applyEdits(id,c);
   return CACHE[id]=c;
 }
@@ -342,10 +342,11 @@ function renderNums(){
   const l=$('.rail .lbl');if(l)l.textContent=state.list.length+' questions';
 }
 function langBlock(x,mode){
-  const ar=`<p dir="rtl" lang="ar">${esc(x.sum_ar)}</p>`, en=`<p dir="ltr" lang="en">${esc(x.sum_en)}</p>`;
+  if(!x.sum_en&&!x.sum_ar&&!x.tip)return '';
+  const ar=x.sum_ar?`<p dir="rtl" lang="ar">${esc(x.sum_ar)}</p>`:'',en=x.sum_en?`<p dir="ltr" lang="en">${esc(x.sum_en)}</p>`:'';
   const tip=x.tip?`<p class="tip" dir="rtl" lang="ar">💡 ${esc(x.tip)}</p>`:'';
-  if(!x.sum_en&&!x.sum_ar)return '';
-  return `<div class="sumbox"><div class="lbl">Summary · تلخيص</div>${lang!=='en'?ar:''}${lang!=='ar'?en:''}${tip}</div>`;
+  const showAr=lang!=='en'||!x.sum_en,showEn=lang!=='ar'||!x.sum_ar;
+  return `<div class="sumbox"><div class="lbl">${x.sum_en?'Summary · تلخيص':'Explanation · شرح'}</div>${showAr?ar:''}${showEn?en:''}${tip}</div>`;
 }
 function renderQ(){
   const pane=$('#qpane'); if(!pane)return;
