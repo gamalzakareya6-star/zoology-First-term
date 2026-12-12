@@ -136,7 +136,7 @@ input[type=search],select,textarea,input[type=text],input[type=number]{backgroun
 
 .tools{gap:8px}.ib{border:1px solid var(--line);background:transparent;border-radius:10px;min-width:38px;min-height:38px;color:var(--mute)}
 .bnav{display:none}
-#fq{white-space:normal;max-width:100%;text-align:start;line-height:1.35}
+#fq,#wk{white-space:normal;max-width:100%;text-align:start;line-height:1.35}.frow:has(#wk){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .qhead{flex-wrap:wrap;min-width:0}.qhead .tag{max-width:100%;white-space:normal}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}.ctab{border-collapse:collapse;width:100%;font-size:.93rem;min-width:420px}.ctab th{background:var(--accent-soft);color:var(--accent);text-align:start}.ctab th,.ctab td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 body.bare header.top nav,body.bare .bnav,body.bare #fm,body.bare #fp{display:none}
@@ -270,7 +270,7 @@ async function load(){
 }
 let INV=null,FREQ={};
 const isFreq=x=>SUBJ==='cyto'?(x.pe||x.lk||x.fx>=2):SUBJ==='phys'?x.pe:x.fx>=3;
-const freqLabel=x=>SUBJ==='phys'?'Past exam · امتحان سابق (5/1/2026)':SUBJ==='cyto'?[x.pe?'Past exam · امتحان سابق':'',x.lk?'Likely question · سؤال محتمل':''].filter(Boolean).join(' · ')+(x.fx>=2?(x.pe||x.lk?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
+const freqLabel=x=>SUBJ==='phys'?'Past exam · امتحان سابق (5/1/2026)':SUBJ==='cyto'?[x.pe?'Past exam · امتحان سابق':'',x.lk?'⭐ ورك البرص':''].filter(Boolean).join(' · ')+(x.fx>=2?(x.pe||x.lk?' · ':'')+'Asked '+(x.fx+1)+'× · تكرر '+(x.fx+1)+' مرات':''):'In '+x.fx+' of '+((FREQ.ne||{})[SUBJ]||6)+' past exams · في '+x.fx+' من '+((FREQ.ne||{})[SUBJ]||6)+' امتحانات';const CACHE={};
 async function ensure(id){
   if(CACHE[id])return CACHE[id];
   let c;
@@ -307,7 +307,7 @@ function mark(id,v){prog[id]=v;store.set(pk('prog'),prog);syncProg()}
 function buildList(){
   const q=state.q.trim().toLowerCase();
   state.list=BANK.filter(x=>(state.ph==='all'||x.phylum===state.ph)&&(state.org==='all'||x.org===state.org)&&(state.type==='all'||x.type===state.type)
-   &&(state.flt==='all'||(state.flt==='freq'&&isFreq(x))||(state.flt==='new'&&!stat(x.id))||(state.flt==='wrong'&&stat(x.id)==='bad')||(state.flt==='star'&&stars[x.id]))
+   &&(state.flt==='all'||(state.flt==='wrk'&&x.lk)||(state.flt==='freq'&&isFreq(x))||(state.flt==='new'&&!stat(x.id))||(state.flt==='wrong'&&stat(x.id)==='bad')||(state.flt==='star'&&stars[x.id]))
    &&(!q||[x.q,x.a,x.q_ar,x.a_ar,x.sum_en,x.sum_ar,x.text].join(' ').toLowerCase().includes(q)));
   if(state.flt==='freq')state.list.sort((a,b)=>(b.fx+(b.pe?1:0))-(a.fx+(a.pe?1:0))||a.id-b.id);
   if(state.idx>=state.list.length) state.idx=0;
@@ -325,11 +325,12 @@ function renderPractice(){
     <details class="more"><summary>More filters · فلاتر أكثر</summary>${orgs.length?`<div class="frow"><span class="lbl">Organism</span><div class="chips">${chip('All','all','org')}${orgs.map(o=>chip(esc(o),o,'org',cnt(x=>x.phylum===state.ph&&x.org===o))).join('')}</div></div>`:''}
     <div class="frow"><span class="lbl">Type</span><div class="chips">${chip('All','all','type')}${Object.keys(TYPES).filter(t=>BANK.some(x=>x.type===t)).map(t=>chip(`${TYPES[t][0]} · ${TYPES[t][1]}`,t,'type')).join('')}</div></div>
     <div class="frow"><span class="lbl">Show</span><div class="chips">${chip('Everything · الكل','all','flt')}${chip('Not tried · لم أحلها','new','flt')}${chip('Missed · أخطأت','wrong','flt')}${chip('Starred · مميزة','star','flt')}</div></div></details>
-    ${BANK.some(isFreq)?`<div class="frow"><button class="chip" id="fq" aria-pressed="${state.flt==='freq'}" style="font-weight:600">🔥 Most repeated · الأكثر تكرارًا <span class="n">${BANK.filter(isFreq).length}</span></button><span class="how" style="margin:0">${SUBJ==='cyto'?'Past-exam items and points asked in several forms.':'Asked in 3 or more past exams.'} · الأكثر تكرارًا أولًا</span></div>`:''}
+    ${BANK.some(isFreq)?`<div class="frow"><button class="chip" id="fq" aria-pressed="${state.flt==='freq'}" style="font-weight:600">🔥 Most repeated · الأكثر تكرارًا <span class="n">${BANK.filter(isFreq).length}</span></button>${SUBJ==='cyto'?`<button class="chip" id="wk" aria-pressed="${state.flt==='wrk'}" style="font-weight:700;border-color:var(--accent)">⭐ أسئلة ورك البرص · Top questions <span class="n">${BANK.filter(x=>x.lk).length}</span></button>`:''}<span class="how" style="margin:0">${SUBJ==='cyto'?'Past-exam items and points asked in several forms.':'Asked in 3 or more past exams.'} · الأكثر تكرارًا أولًا</span></div>`:''}
     <input type="search" id="search" placeholder="Search · ابحث" aria-label="Search questions" value="${esc(state.q)}">
   </div>
   <div class="practice"><section id="qpane"></section><aside class="rail card" aria-label="Question list"><div class="lbl" style="margin-bottom:8px">${state.list.length} questions</div><div class="nums" id="nums"></div></aside></div>`;
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{state[b.dataset.k]=b.dataset.v; if(b.dataset.k==='ph')state.org='all'; state.idx=0;renderPractice()});
+  const wk=$('#wk');if(wk)wk.onclick=()=>{state.flt=state.flt==='wrk'?'all':'wrk';state.idx=0;renderPractice()};
   const fq=$('#fq');if(fq)fq.onclick=()=>{state.flt=state.flt==='freq'?'all':'freq';state.idx=0;renderPractice()};
   const ps=$('#phsel');if(ps)ps.onchange=()=>{state.ph=ps.value;state.org='all';state.idx=0;renderPractice()};
   $('#search').oninput=e=>{state.q=e.target.value;state.idx=0;renderQ();renderNums()};
