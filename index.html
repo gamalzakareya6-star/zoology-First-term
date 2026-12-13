@@ -55,6 +55,28 @@ h1,h2,h3{line-height:1.25;text-wrap:balance;margin:0}
 h2{font-size:1.25rem}
 .lbl{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
 @media(max-width:700px){#who{display:none !important}.adl{display:none}#adm{padding:0 !important;width:36px !important;justify-content:center}}
+.admhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:20px 0 4px}.admhead h2{margin:0}
+.admtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:10px 0 16px;overflow-x:auto;scrollbar-width:none}.admtabs::-webkit-scrollbar{display:none}
+.admtabs button{flex:0 0 auto;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:10px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.admtabs button:hover{color:var(--ink)}.admtabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:6px;box-shadow:var(--sh)}.kpi b{font-size:1.9rem;line-height:1.1;color:var(--ink)}
+.pbar{display:block;height:7px;background:var(--accent-soft);border-radius:99px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.subagg{padding:14px 16px;margin-bottom:12px;display:grid;gap:8px}.subagg>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 24px}.sa{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar select,.toolbar .btn{width:auto;flex:0 0 auto;min-height:44px}.toolbar .fld input{margin:0}
+.stbl{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
+.srow{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.1fr) 80px 80px minmax(0,1.3fr) 24px;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer}
+.srow:first-child{border-top:0}.srow:not(.shead):hover{background:var(--accent-soft)}.srow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.shead{cursor:default;background:var(--bg);color:var(--mute);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.sc{min-width:0}.sc.num{text-align:center}.sc.num b.g{color:var(--ok)}.sc.num b.r{color:var(--bad)}.sc.last{font-size:.85rem;color:var(--mute)}.chev{color:var(--mute);transition:transform .15s}.srow[aria-expanded=true] .chev{transform:rotate(90deg)}
+.who{display:flex;align-items:center;gap:10px}.who>span:last-child{display:grid;min-width:0}.who b,.who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{color:var(--mute);font-size:.78rem;text-align:start}
+.av{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.sdet{padding:6px 16px 16px;border-top:1px solid var(--line);background:var(--bg)}.sdet[hidden]{display:none}
+.contact{display:flex;gap:6px 20px;flex-wrap:wrap;padding:10px 0;color:var(--mute);font-size:.88rem;word-break:break-all}.contact b{color:var(--ink);font-weight:600}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.scard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px}.scard .sh{display:flex;justify-content:space-between;gap:6px}
+.acts{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media(max-width:760px){.shead{display:none}.srow{grid-template-columns:1fr 1fr;gap:8px 12px;position:relative;padding-inline-end:36px}.srow .who{grid-column:1/-1}.sc[data-l]::before{content:attr(data-l);display:block;font-size:.7rem;color:var(--mute);font-weight:600}.sc.num{text-align:start}.chev{position:absolute;inset-inline-end:12px;top:18px}.sc.last{font-size:.9rem}}
 .statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.statrow .card{display:grid;gap:2px;padding:12px}.statrow b{font-size:1.5rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -647,7 +669,7 @@ function renderAdmin(){
   if(!ADMIN){app.innerHTML=`<div class="card" style="margin-top:20px"><h2>Admins only · للمشرفين فقط</h2><p class="how">To become an admin, ask an admin to add you, or (for the first admin) create a document in the <b>admins</b> collection in Firebase Console with this ID as the document ID: · لتصبح مشرفًا اطلب من مشرف إضافتك، أو (للمشرف الأول) أنشئ مستند في مجموعة <b>admins</b> في Firebase بهذا المعرّف:</p><p><code dir="ltr" id="uid" style="user-select:all;word-break:break-all">${esc(user.uid)}</code></p></div>`;return}
   if(!ADM.sub)ADM.sub=SUBJ;
   const tabs=[['st','Students · الطلاب'],['q','Questions · الأسئلة'],['add','Add question · إضافة سؤال'],['ad','Admins · المشرفون']];
-  app.innerHTML=`<h2 style="margin-top:20px">Admin · الإدارة</h2><div class="chips">${tabs.map(t=>`<button class="chip" data-t="${t[0]}" aria-pressed="${ADM.tab===t[0]}">${t[1]}</button>`).join('')}</div><div id="adb"></div>`;
+  app.innerHTML=`<div class="admhead"><h2>Admin · الإدارة</h2></div><div class="admtabs" role="tablist">${tabs.map(t=>`<button role="tab" data-t="${t[0]}" aria-selected="${ADM.tab===t[0]}">${t[1]}</button>`).join('')}</div><div id="adb"></div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ADM.tab=b.dataset.t;renderAdmin()});
   if(ADM.tab==='st')admStudents();else if(ADM.tab==='q')admList();else if(ADM.tab==='add')admForm(null);else admAdmins();
 }
@@ -738,22 +760,58 @@ async function admStudents(){
   try{const [a,b]=await Promise.all([fb.db.collection('users').get(),fb.db.collection('progress').get()]);a.forEach(d=>us.push(Object.assign({uid:d.id},d.data())));b.forEach(d=>pg[d.id]=d.data())}
   catch(e){box.innerHTML='<div class="card"><div class="err">Could not read students (check Firestore rules). · تعذر قراءة بيانات الطلاب (راجع قواعد Firestore).</div></div>';return}
   const ms=t=>t&&t.toMillis?t.toMillis():0,dt=t=>t&&t.toMillis?new Date(t.toMillis()).toLocaleDateString('en-GB'):'—';
-  us.forEach(u=>{u.p=pg[u.uid]||{};u.act=ms(u.p.updated);u.sum=Object.values(u.p.subjects||{}).reduce((s,x)=>s+x.ok+x.bad,0)});
-  us.sort((a,b)=>b.act-a.act||(a.name||'').localeCompare(b.name||''));
-  const week=us.filter(u=>u.act>Date.now()-6048e5).length,q=(ADM.sq||'').toLowerCase();
-  const rows=us.filter(u=>!q||[u.name,u.nid,u.phone,u.email].join(' ').toLowerCase().includes(q));
-  const pct=x=>x.ok+x.bad?Math.round(100*x.ok/(x.ok+x.bad)):0;
-  box.innerHTML=`<div class="statrow"><div class="card"><b>${us.length}</b><span class="lbl">Students · طالب</span></div><div class="card"><b>${week}</b><span class="lbl">Active this week · نشط هذا الأسبوع</span></div><div class="card"><b>${us.filter(u=>u.sum).length}</b><span class="lbl">Started practice · بدأوا التدريب</span></div></div>
-  <div class="fld"><input id="sq" type="search" placeholder="Name, ID, phone or email · بحث" value="${esc(ADM.sq||'')}"></div>
-  <button class="btn quiet" id="csv">Download Excel (CSV) · تحميل Excel</button>
-  <p class="how">${rows.length} · طالب</p>
-  ${rows.map(u=>`<details class="card" style="margin:8px 0;padding:12px"><summary style="cursor:pointer"><b dir="auto">${esc(u.name||'—')}</b> <span class="lbl">· ${u.act?'Last active · آخر نشاط '+dt(u.p.updated):'No activity · لا نشاط'} · ${u.sum} answers</span></summary>
-   <div dir="ltr" class="lbl" style="margin:8px 0;line-height:1.7;word-break:break-all">ID: ${esc(u.nid||'')} · ☎ ${esc(u.phone||'')}<br>✉ ${esc(u.email||'')} · Joined ${dt(u.created)}</div>
-   ${Object.keys(u.p.subjects||{}).length?SUBJECTS.filter(s=>(u.p.subjects||{})[s.id]).map(s=>{const x=u.p.subjects[s.id];return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${s.en} · ${s.ar}</b><span class="lbl">${x.ok+x.bad}/${x.total} answered · ${pct(x)}% correct · ★${x.stars}</span></div><div style="height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.min(100,Math.round(100*(x.ok+x.bad)/x.total))}%;background:var(--accent)"></div></div>
-      <div class="lbl">✓ ${x.ok} · ✗ ${x.bad}${(x.mocks||[]).length?' · Tests · اختبارات: '+x.mocks.map(m=>m.s+'/'+m.n).join(', '):''}</div></div>`}).join(''):'<p class="how">Has not practised yet. · لم يبدأ التدريب بعد.</p>'}</details>`).join('')}`;
+  const ago=t=>{const m=ms(t);if(!m)return 'No activity · لا نشاط';const d=Math.floor((Date.now()-m)/864e5);return d<=0?'Today · اليوم':d===1?'Yesterday · أمس':d<31?d+' days ago · منذ '+d+' يوم':dt(t)};
+  const pct=x=>x&&x.ok+x.bad?Math.round(100*x.ok/(x.ok+x.bad)):0;
+  us.forEach(u=>{u.p=pg[u.uid]||{};u.act=ms(u.p.updated);u.ok=0;u.bad=0;Object.values(u.p.subjects||{}).forEach(x=>{u.ok+=x.ok||0;u.bad+=x.bad||0});u.sum=u.ok+u.bad;u.acc=u.sum?Math.round(100*u.ok/u.sum):-1});
+  const W=Date.now()-6048e5,started=us.filter(u=>u.sum),active=us.filter(u=>u.act>W);
+  const avg=started.length?Math.round(started.reduce((s,u)=>s+u.acc,0)/started.length):0;
+  const flt=ADM.sf||'all',so=ADM.so||'act',q=(ADM.sq||'').toLowerCase();
+  let rows=us.filter(u=>(!q||[u.name,u.nid,u.phone,u.email].join(' ').toLowerCase().includes(q))&&(flt==='all'||(flt==='week'&&u.act>W)||(flt==='idle'&&u.sum&&u.act<=W)||(flt==='none'&&!u.sum)));
+  const cmp={act:(a,b)=>b.act-a.act,name:(a,b)=>(a.name||'').localeCompare(b.name||'','ar'),ans:(a,b)=>b.sum-a.sum,acc:(a,b)=>b.acc-a.acc,join:(a,b)=>ms(b.created)-ms(a.created)}[so];
+  rows.sort((a,b)=>cmp(a,b)||(a.name||'').localeCompare(b.name||''));
+  const ini=n=>(String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')||'?').toUpperCase();
+  const bar=(v,c)=>`<span class="pbar"><i style="width:${Math.max(0,Math.min(100,v))}%;${c?'background:'+c:''}"></i></span>`;
+  const subAgg=SUBJECTS.map(s=>{const l=started.map(u=>(u.p.subjects||{})[s.id]).filter(x=>x&&x.ok+x.bad);return{s,n:l.length,acc:l.length?Math.round(l.reduce((t,x)=>t+pct(x),0)/l.length):0}});
+  const FL=[['all','All · الكل',us.length],['week','Active this week · نشط',active.length],['idle','Inactive · غير نشط',started.length-started.filter(u=>u.act>W).length],['none','Not started · لم يبدأ',us.length-started.length]];
+  const row=u=>{const sp=u.p.subjects||{};
+    return `<div class="srow" data-u="${esc(u.uid)}" tabindex="0" role="button" aria-expanded="${!!(ADM.open||{})[u.uid]}">
+      <div class="sc who"><span class="av">${esc(ini(u.name))}</span><span><b dir="auto">${esc(u.name||'—')}</b><small dir="ltr">${esc(u.email||'')}</small></span></div>
+      <div class="sc" data-l="Subjects · المواد"><span class="mini">${SUBJECTS.map(s=>{const x=sp[s.id];return `<span title="${esc(s.en)}">${bar(x&&x.total?100*(x.ok+x.bad)/x.total:0)}</span>`}).join('')}</span></div>
+      <div class="sc num" data-l="Answers · إجابات"><b>${u.sum}</b></div>
+      <div class="sc num" data-l="Accuracy · الدقة"><b class="${u.acc<0?'':u.acc>=70?'g':u.acc<50?'r':''}">${u.acc<0?'—':u.acc+'%'}</b></div>
+      <div class="sc last" data-l="Last active · آخر نشاط">${ago(u.p.updated)}</div>
+      <div class="sc chev" aria-hidden="true">›</div></div>
+    <div class="sdet" ${(ADM.open||{})[u.uid]?'':'hidden'} data-d="${esc(u.uid)}">
+      <div class="contact" dir="ltr"><span>ID <b>${esc(u.nid||'—')}</b></span><span>☎ <b>${esc(u.phone||'—')}</b></span><span>✉ <b>${esc(u.email||'—')}</b></span><span>Joined <b>${dt(u.created)}</b></span></div>
+      <div class="sgrid">${Object.keys(sp).length?SUBJECTS.filter(s=>sp[s.id]).map(s=>{const x=sp[s.id],a=x.ok+x.bad;return `<div class="scard"><div class="sh"><b>${s.en}</b><span class="lbl">${s.ar}</span></div>
+        ${bar(x.total?100*a/x.total:0)}<div class="lbl">${a}/${x.total} answered · أجاب</div>
+        ${bar(pct(x),pct(x)>=70?'var(--ok)':pct(x)<50?'var(--bad)':'')}<div class="lbl">${pct(x)}% correct · صحيح (✓ ${x.ok} · ✗ ${x.bad})</div>
+        ${(x.mocks||[]).length?`<div class="lbl">Tests · اختبارات: ${x.mocks.map(m=>m.s+'/'+m.n).join(', ')}</div>`:''}</div>`}).join(''):'<p class="how" style="margin:0">Has not practised yet. · لم يبدأ التدريب بعد.</p>'}</div>
+      ${u.email?`<div class="acts"><button class="btn quiet rst" data-e="${esc(u.email)}">Send password reset link · إرسال رابط إعادة تعيين كلمة المرور</button><span class="lbl rmsg"></span></div>`:''}</div>`};
+  box.innerHTML=`<div class="kpis">
+    <div class="kpi"><span class="lbl">Students · الطلاب</span><b>${us.length}</b></div>
+    <div class="kpi"><span class="lbl">Active this week · نشط هذا الأسبوع</span><b>${active.length}</b>${bar(us.length?100*active.length/us.length:0)}</div>
+    <div class="kpi"><span class="lbl">Started practice · بدأ التدريب</span><b>${started.length}</b>${bar(us.length?100*started.length/us.length:0)}</div>
+    <div class="kpi"><span class="lbl">Average accuracy · متوسط الدقة</span><b>${started.length?avg+'%':'—'}</b>${bar(avg)}</div></div>
+  <div class="card subagg"><b class="lbl">By subject · حسب المادة</b><div>${subAgg.map(a=>`<div class="sa"><span>${a.s.en}<small class="lbl"> · ${a.s.ar}</small></span><span class="lbl">${a.n} students · ${a.n?a.acc+'%':'—'}</span></div>`).join('')}</div></div>
+  <div class="toolbar"><div class="fld" style="margin:0;flex:1;min-width:180px"><input id="sq" type="search" placeholder="Search name, ID, phone, email · بحث" value="${esc(ADM.sq||'')}"></div>
+    <select id="so" aria-label="Sort"><option value="act">Last active · آخر نشاط</option><option value="name">Name · الاسم</option><option value="ans">Answers · الإجابات</option><option value="acc">Accuracy · الدقة</option><option value="join">Newest · الأحدث</option></select>
+    <button class="btn quiet" id="csv">Export CSV · تصدير</button></div>
+  <div class="chips" style="margin:10px 0">${FL.map(f=>`<button class="chip" data-f="${f[0]}" aria-pressed="${flt===f[0]}">${f[1]} <span class="n">${f[2]}</span></button>`).join('')}</div>
+  ${rows.length?`<div class="stbl"><div class="srow shead"><div class="sc">Student · الطالب</div><div class="sc">Subjects · المواد</div><div class="sc num">Answers</div><div class="sc num">Accuracy</div><div class="sc">Last active</div><div class="sc"></div></div>${rows.map(row).join('')}</div>`:'<div class="card empty">No students match. · لا يوجد طلاب مطابقون.</div>'}
+  <p class="how">${rows.length} / ${us.length}</p>`;
+  $('#so').value=so;
   let tm;$('#sq').oninput=e=>{ADM.sq=e.target.value;clearTimeout(tm);tm=setTimeout(()=>admStudents().then(()=>{const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}),350)};
-  $('#csv').onclick=()=>{const H=['Name','National ID','Phone','Email','Joined','Last active','Answers',...SUBJECTS.flatMap(s=>[s.id+' answered',s.id+' correct %'])];
-    const R=us.map(u=>[u.name,u.nid,u.phone,u.email,dt(u.created),u.act?dt(u.p.updated):'',u.sum,...SUBJECTS.flatMap(s=>{const x=(u.p.subjects||{})[s.id];return x?[x.ok+x.bad,pct(x)]:['','']})]);
+  $('#so').onchange=e=>{ADM.so=e.target.value;admStudents()};
+  box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ADM.sf=b.dataset.f;admStudents()});
+  const tg=r=>{const u=r.dataset.u,d=box.querySelector('[data-d="'+CSS.escape(u)+'"]');if(!d)return;ADM.open=ADM.open||{};ADM.open[u]=d.hidden;d.hidden=!d.hidden;r.setAttribute('aria-expanded',String(!d.hidden))};
+  box.querySelectorAll('.srow[data-u]').forEach(r=>{r.onclick=()=>tg(r);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg(r)}}});
+  box.querySelectorAll('.rst').forEach(bt=>bt.onclick=async()=>{const m=bt.parentNode.querySelector('.rmsg'),e=bt.dataset.e;
+    if(!confirm('Send a password reset link to '+e+'?\nسيصل للطالب رابط على بريده لتعيين كلمة مرور جديدة.'))return;
+    bt.disabled=true;m.textContent='…';
+    try{await fb.auth.sendPasswordResetEmail(e);m.textContent='✓ Sent · تم الإرسال'}catch(x){m.textContent='✗ '+(x.code||'error');bt.disabled=false}});
+  $('#csv').onclick=()=>{const H=['Name','National ID','Phone','Email','Joined','Last active','Answers','Accuracy %',...SUBJECTS.flatMap(s=>[s.id+' answered',s.id+' correct %'])];
+    const R=rows.map(u=>[u.name,u.nid,u.phone,u.email,dt(u.created),u.act?dt(u.p.updated):'',u.sum,u.acc<0?'':u.acc,...SUBJECTS.flatMap(s=>{const x=(u.p.subjects||{})[s.id];return x?[x.ok+x.bad,pct(x)]:['','']})]);
     const csv='﻿'+[H,...R].map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='students.csv';a.click()};
 }
