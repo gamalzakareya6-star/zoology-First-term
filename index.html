@@ -55,6 +55,7 @@ h1,h2,h3{line-height:1.25;text-wrap:balance;margin:0}
 h2{font-size:1.25rem}
 .lbl{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
 @media(max-width:700px){#who{display:none !important}.adl{display:none}#adm{padding:0 !important;width:36px !important;justify-content:center}}
+.warn{color:var(--warn);font-style:normal;font-size:.72rem;font-weight:700;white-space:nowrap}
 .admhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:20px 0 4px}.admhead h2{margin:0}
 .admtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:10px 0 16px;overflow-x:auto;scrollbar-width:none}.admtabs::-webkit-scrollbar{display:none}
 .admtabs button{flex:0 0 auto;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:10px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
@@ -292,13 +293,13 @@ async function loadFirebase(){
 async function initAuth(){
   if(!AUTH_ON)return;
   try{await loadFirebase();firebase.initializeApp(CFG);fb={auth:firebase.auth(),db:firebase.firestore()};
-    await new Promise(res=>{let first=true;fb.auth.onAuthStateChanged(async u=>{user=u;profile=null;
-      if(u){try{const d=await fb.db.collection('users').doc(u.uid).get();profile=d.exists?d.data():null}catch(e){}
+    await new Promise(res=>{let first=true;fb.auth.onAuthStateChanged(async u=>{user=u;profile=null;profileMissing=false;
+      if(u){try{const d=await fb.db.collection('users').doc(u.uid).get();profile=d.exists?d.data():null;profileMissing=!d.exists&&!registering}catch(e){}
         try{ADMIN=(await fb.db.collection('admins').doc(u.uid).get()).exists}catch(e){ADMIN=false}}else ADMIN=false;if(u)syncProg();
       if(first){first=false;res()}else route()})});
   }catch(e){fb=null;authErr='Could not reach the sign-in service. · تعذر الاتصال بخدمة تسجيل الدخول.'}
 }
-let authErr='';
+let authErr='',profileMissing=false,registering=false;
 async function load(){
   const [b,o,e,l,fr]=await Promise.all(['data/bank.json','data/order.json','data/exams.json','data/learn.json','data/freq.json'].map(u=>fetch(u).then(r=>r.json()).catch(()=>null)));
   INV={b,o,e};LN=l;FREQ=fr||{};
@@ -753,12 +754,13 @@ const SUF={inv:'',phys:'_phys',chor:'_chor',cyto:'_cyto'};
 function progSummary(){const o={};SUBJECTS.forEach(s=>{const sf=SUF[s.id],p=store.get('prog'+sf,{}),st=store.get('stars'+sf,{}),mk=store.get('mocks'+sf,[]);let ok=0,bad=0;for(const k in p){if(p[k]==='ok')ok++;else if(p[k]==='bad')bad++}
   if(ok+bad||mk.length)o[s.id]={ok,bad,stars:Object.keys(st).length,total:s.n,mocks:mk.slice(-10),wrong:Object.keys(p).filter(k=>p[k]==='bad').slice(0,300).map(Number)}});return o}
 let syncT=null;
-function syncProg(now){if(!fb||!user)return;clearTimeout(syncT);const go=()=>fb.db.collection('progress').doc(user.uid).set({subjects:progSummary(),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});if(now)go();else syncT=setTimeout(go,4000)}
+function syncProg(now){if(!fb||!user)return;clearTimeout(syncT);const go=()=>fb.db.collection('progress').doc(user.uid).set({uid:user.uid,email:user.email||'',name:(profile&&profile.name)||user.displayName||'',subjects:progSummary(),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});if(now)go();else syncT=setTimeout(go,4000)}
 async function admStudents(){
   const box=$('#adb');box.innerHTML='<div class="card empty">Loading… · جارٍ التحميل</div>';
   let us=[],pg={};
   try{const [a,b]=await Promise.all([fb.db.collection('users').get(),fb.db.collection('progress').get()]);a.forEach(d=>us.push(Object.assign({uid:d.id},d.data())));b.forEach(d=>pg[d.id]=d.data())}
   catch(e){box.innerHTML='<div class="card"><div class="err">Could not read students (check Firestore rules). · تعذر قراءة بيانات الطلاب (راجع قواعد Firestore).</div></div>';return}
+  const have=new Set(us.map(u=>u.uid));Object.keys(pg).forEach(id=>{if(!have.has(id)){const p=pg[id]||{};us.push({uid:id,name:p.name||'',email:p.email||'',missing:true})}});
   const ms=t=>t&&t.toMillis?t.toMillis():0,dt=t=>t&&t.toMillis?new Date(t.toMillis()).toLocaleDateString('en-GB'):'—';
   const ago=t=>{const m=ms(t);if(!m)return 'No activity · لا نشاط';const d=Math.floor((Date.now()-m)/864e5);return d<=0?'Today · اليوم':d===1?'Yesterday · أمس':d<31?d+' days ago · منذ '+d+' يوم':dt(t)};
   const pct=x=>x&&x.ok+x.bad?Math.round(100*x.ok/(x.ok+x.bad)):0;
@@ -775,7 +777,7 @@ async function admStudents(){
   const FL=[['all','All · الكل',us.length],['week','Active this week · نشط',active.length],['idle','Inactive · غير نشط',started.length-started.filter(u=>u.act>W).length],['none','Not started · لم يبدأ',us.length-started.length]];
   const row=u=>{const sp=u.p.subjects||{};
     return `<div class="srow" data-u="${esc(u.uid)}" tabindex="0" role="button" aria-expanded="${!!(ADM.open||{})[u.uid]}">
-      <div class="sc who"><span class="av">${esc(ini(u.name))}</span><span><b dir="auto">${esc(u.name||'—')}</b><small dir="ltr">${esc(u.email||'')}</small></span></div>
+      <div class="sc who"><span class="av">${esc(ini(u.name))}</span><span><b dir="auto">${esc(u.name||'—')}${u.missing?' <em class="warn">⚠ بيانات ناقصة</em>':''}</b><small dir="ltr">${esc(u.email||'')}</small></span></div>
       <div class="sc" data-l="Subjects · المواد"><span class="mini">${SUBJECTS.map(s=>{const x=sp[s.id];return `<span title="${esc(s.en)}">${bar(x&&x.total?100*(x.ok+x.bad)/x.total:0)}</span>`}).join('')}</span></div>
       <div class="sc num" data-l="Answers · إجابات"><b>${u.sum}</b></div>
       <div class="sc num" data-l="Accuracy · الدقة"><b class="${u.acc<0?'':u.acc>=70?'g':u.acc<50?'r':''}">${u.acc<0?'—':u.acc+'%'}</b></div>
@@ -783,6 +785,7 @@ async function admStudents(){
       <div class="sc chev" aria-hidden="true">›</div></div>
     <div class="sdet" ${(ADM.open||{})[u.uid]?'':'hidden'} data-d="${esc(u.uid)}">
       <div class="contact" dir="ltr"><span>ID <b>${esc(u.nid||'—')}</b></span><span>☎ <b>${esc(u.phone||'—')}</b></span><span>✉ <b>${esc(u.email||'—')}</b></span><span>Joined <b>${dt(u.created)}</b></span></div>
+      ${u.missing?'<p class="how" style="margin:0 0 8px;color:var(--warn)">Registration data is missing (ID and phone). The student will be asked to complete it at next login. · بيانات التسجيل ناقصة (الرقم القومي والهاتف)، وسيُطلب منه إكمالها عند الدخول القادم.</p>':''}
       <div class="sgrid">${Object.keys(sp).length?SUBJECTS.filter(s=>sp[s.id]).map(s=>{const x=sp[s.id],a=x.ok+x.bad;return `<div class="scard"><div class="sh"><b>${s.en}</b><span class="lbl">${s.ar}</span></div>
         ${bar(x.total?100*a/x.total:0)}<div class="lbl">${a}/${x.total} answered · أجاب</div>
         ${bar(pct(x),pct(x)>=70?'var(--ok)':pct(x)<50?'var(--bad)':'')}<div class="lbl">${pct(x)}% correct · صحيح (✓ ${x.ok} · ✗ ${x.bad})</div>
@@ -866,15 +869,42 @@ function renderRegister(){
     if(v.p1.length<8)return fail('Password must be 8 characters or more. · كلمة المرور ٨ أحرف على الأقل.');
     if(v.p1!==v.p2)return fail('Passwords do not match. · كلمتا المرور غير متطابقتين.');
     if(!fb)return fail('Sign-in is not connected yet. · التسجيل غير مفعّل بعد.');
-    $('#go').disabled=true;let cred=null;
+    $('#go').disabled=true;let cred=null;registering=true;
     try{
       cred=await fb.auth.createUserWithEmailAndPassword(v.em,v.p1);
       try{await fb.db.collection('ids').doc(v.nid).set({uid:cred.user.uid,email:v.em})}
       catch(e){try{await cred.user.delete()}catch(x){}return fail('This national ID is already registered. · الرقم القومي مسجل بالفعل.')}
-      await fb.db.collection('users').doc(cred.user.uid).set({name:v.nm,nid:v.nid,phone:v.ph,email:v.em,created:firebase.firestore.FieldValue.serverTimestamp()});
       try{await cred.user.updateProfile({displayName:v.nm})}catch(e){}
-      profile={name:v.nm,nid:v.nid,phone:v.ph,email:v.em};location.hash='#home';
-    }catch(e){fail(authMsg(e.code))}};
+      const doc={name:v.nm,nid:v.nid,phone:v.ph,email:v.em,created:firebase.firestore.FieldValue.serverTimestamp()};
+      let saved=false;for(let i=0;i<2&&!saved;i++){try{await fb.db.collection('users').doc(cred.user.uid).set(doc);saved=true}catch(e){await new Promise(r=>setTimeout(r,700))}}
+      registering=false;
+      if(saved){profile={name:v.nm,nid:v.nid,phone:v.ph,email:v.em};profileMissing=false;syncProg(true)}else{profile=null;profileMissing=true}
+      if(location.hash==='#home')route();else location.hash='#home';
+    }catch(e){registering=false;fail(authMsg(e.code))}};
+}
+function renderComplete(){
+  const F=(id,l,t,extra='',hint='',val='')=>`<div class="fld"><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(val)}" ${extra}>${hint?`<small>${hint}</small>`:''}</div>`;
+  authShell(`<h2>Complete your data · أكمل بياناتك</h2><p class="how">We could not find your registration data. Fill it in once to continue. · لم نجد بيانات تسجيلك، أكملها مرة واحدة للمتابعة.</p><form id="cf" novalidate>
+  ${F('nm','Full name · الاسم بالكامل','text','autocomplete="name" dir="auto"','',(user&&user.displayName)||'')}
+  ${F('nid','National ID · الرقم القومي','text','inputmode="numeric" maxlength="14" autocomplete="off" dir="ltr"','14 digits · ١٤ رقمًا')}
+  ${F('ph','Phone · رقم الهاتف','tel','inputmode="tel" maxlength="11" autocomplete="tel" dir="ltr"','01XXXXXXXXX')}
+  <div class="fld"><label>Email · البريد الإلكتروني</label><input value="${esc((user&&user.email)||'')}" dir="ltr" disabled></div>
+  <div id="msg" role="alert"></div><div style="margin-top:16px"><button class="btn" id="go" type="submit" style="width:100%">Save · حفظ</button></div></form>
+  <p style="margin:16px 0 0"><a class="alink" href="#" id="cl">Log out · تسجيل الخروج</a></p>`);
+  $('#cl').onclick=async e=>{e.preventDefault();try{await fb.auth.signOut()}catch(x){}profileMissing=false;location.hash='#login';route()};
+  $('#cf').onsubmit=async ev=>{ev.preventDefault();const msg=$('#msg');const fail=t=>{msg.innerHTML=`<div class="err">${esc(t)}</div>`;$('#go').disabled=false};
+    const v={nm:$('#nm').value.trim().replace(/\s+/g,' '),nid:AR_DIG($('#nid').value),ph:AR_DIG($('#ph').value)};
+    if(v.nm.length<6||v.nm.split(' ').length<2)return fail('Enter your full name. · اكتب اسمك الكامل.');
+    if(!validNid(v.nid))return fail('Invalid national ID: 14 digits. · الرقم القومي غير صحيح (١٤ رقمًا).');
+    if(!validPhone(v.ph))return fail('Invalid phone, e.g. 01012345678. · رقم الهاتف غير صحيح.');
+    $('#go').disabled=true;
+    try{const d=await fb.db.collection('ids').doc(v.nid).get();
+      if(d.exists&&d.data().uid!==user.uid)return fail('This national ID belongs to another account. · الرقم القومي مسجل لحساب آخر.');
+      if(!d.exists)await fb.db.collection('ids').doc(v.nid).set({uid:user.uid,email:user.email});
+      await fb.db.collection('users').doc(user.uid).set({name:v.nm,nid:v.nid,phone:v.ph,email:user.email,created:firebase.firestore.FieldValue.serverTimestamp()});
+      try{await user.updateProfile({displayName:v.nm})}catch(e){}
+      profile={name:v.nm,nid:v.nid,phone:v.ph,email:user.email};profileMissing=false;syncProg(true);location.hash='#home';route();
+    }catch(e){fail('Could not save your data. Check your connection and try again. · تعذّر الحفظ، تأكد من الاتصال وحاول مرة أخرى.')}};
 }
 function renderReset(){
   authShell(`<h2>Reset password · استعادة كلمة المرور</h2><p class="how">We email you a reset link. · سنرسل لك رابطًا على بريدك.</p><form id="qf" novalidate>
@@ -915,6 +945,7 @@ function route(){
   const pub=['login','register','reset'];
   if(AUTH_ON&&fb&&!user&&!pub.includes(h)){location.replace('#login');return}
   if(user&&pub.includes(h)){location.replace('#home');return}
+  if(AUTH_ON&&fb&&user&&profileMissing){renderComplete();return}
   if(!h)h=(AUTH_ON&&fb&&!user)?'login':'home';
   const bare=pub.includes(h)||h==='home';
   document.body.classList.toggle('bare',bare);
